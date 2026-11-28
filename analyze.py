@@ -54,7 +54,7 @@ def per_item(runs, model, tol=None, probs=None):
 
 
 def plain(p):
-    return p["style"] == "base" and not p["family"].startswith("deep-")
+    return p["style"] == "base" and not p["family"].startswith(("deep-", "hard-"))
 
 
 def why(r, p):
