@@ -44,6 +44,9 @@ def number(s):
         a, b = number(frac.group(1)), number(frac.group(2))
         if a is not None and b:
             return a / b
+    ratio = re.match(r"\s*([-+]?\s*\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?![\d.])", s)
+    if ratio and float(ratio.group(2)):
+        return float(ratio.group(1).replace(" ", "")) / float(ratio.group(2))
     m = NUM.search(s)
     if not m:
         return None

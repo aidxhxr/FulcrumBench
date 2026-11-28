@@ -15,6 +15,9 @@ from fulcrum.score import final, grade, letter, number
     ("T_2 = 5.3 s", 5.3),
     ("\\frac{3}{4}", 0.75),
     ("\\text{about } 7.1\\,\\text{m}", 7.1),
+    ("9695/18 Ω", 9695 / 18),
+    ("-3/4 m/s", -0.75),
+    ("5.3 m/s", 5.3),
     ("no number here", None),
 ])
 def test_number(s, x):
