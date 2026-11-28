@@ -5,11 +5,14 @@ from dataclasses import dataclass, field, asdict
 G = 9.81
 FAMILIES = {}
 DEEP = {}
+HARD = {}
 
 
-def family(name, deep=False):
+def family(name, deep=False, group=None):
+    reg = {"deep": DEEP, "hard": HARD}.get(group or ("deep" if deep else ""), FAMILIES)
+
     def wrap(fn):
-        (DEEP if deep else FAMILIES)[name] = fn
+        reg[name] = fn
         return fn
     return wrap
 
@@ -93,7 +96,7 @@ class Say:
 
 
 def raw(name, level, seed, style="base"):
-    fn = DEEP[name] if name in DEEP else FAMILIES[name]
+    fn = DEEP.get(name) or HARD.get(name) or FAMILIES[name]
     return fn(random.Random(f"{name}:{level}:{seed}"), level, Say(style, seed))
 
 

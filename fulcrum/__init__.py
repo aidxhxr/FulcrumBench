@@ -1,3 +1,3 @@
-from .core import DEEP, FAMILIES, Problem, build, prompt
+from .core import DEEP, FAMILIES, HARD, Problem, build, prompt
 from . import circuits, intuition, matter, mechanics, waves
-from . import depth
+from . import depth, hard
