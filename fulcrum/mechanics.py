@@ -200,3 +200,65 @@ def statics(rng, level, say):
              f"{mu}. A person of mass {say(m, 'kg')} starts climbing. {g}")
     ask = "How far along the ladder, measured from its base, can the person climb before the ladder starts to slip?"
     return dict(setup=setup, ask=ask, answer=s, unit="m", noise=noise, meta=dict(L=L, M=M, m=m, th=th, mu=mu))
+
+
+SHAPES = {
+    "solid sphere": 2 / 5,
+    "thin-walled hollow sphere": 2 / 3,
+    "solid cylinder": 1 / 2,
+    "thin hoop": 1.0,
+}
+
+
+@family("rotation")
+def rotation(rng, level, say):
+    noise = [
+        f"The object was manufactured {rng.randint(2, 20)} years ago.",
+        f"The lab floor is {u(rng, 5, 30)} m wide.",
+        "The surface is painted blue.",
+    ]
+    g = "Use g = 9.81 m/s²."
+    if level == 1:
+        shape = rng.choice(list(SHAPES))
+        h, m, r = u(rng, 0.5, 4), u(rng, 0.5, 5), u(rng, 0.05, 0.3)
+        v = math.sqrt(2 * G * h / (1 + SHAPES[shape]))
+        setup = (f"A {shape} of mass {say(m, 'kg')} and radius {say(r, 'm')} is released from rest and rolls without "
+                 f"slipping down a ramp, dropping a vertical height of {say(h, 'm')}. {g}")
+        return dict(setup=setup, ask="How fast is its center moving at the bottom?", answer=v, unit="m/s",
+                    noise=noise, meta=dict(shape=shape, h=h))
+    if level == 2:
+        m1, m2, M = u(rng, 2, 8), u(rng, 0.5, 6), u(rng, 0.5, 6)
+        if m2 >= m1:
+            m1, m2 = m2 + 1.0, m1
+        a = (m1 - m2) * G / (m1 + m2 + M / 2)
+        setup = (f"Two blocks of {say(m1, 'kg')} and {say(m2, 'kg')} hang from a light rope over a pulley that is a "
+                 f"uniform solid disk of mass {say(M, 'kg')}. The rope does not slip on the pulley and the axle is "
+                 f"frictionless. The system is released from rest. {g}")
+        if rng.random() < 0.5:
+            return dict(setup=setup, ask="What is the magnitude of the blocks' acceleration?", answer=a,
+                        unit="m/s²", noise=noise, meta=dict(m1=m1, m2=m2, M=M))
+        return dict(setup=setup, ask="What is the tension in the rope segment attached to the lighter block?",
+                    answer=m2 * (G + a), unit="N", noise=noise, meta=dict(m1=m1, m2=m2, M=M))
+    if rng.random() < 0.5:
+        shape = rng.choice(["solid sphere", "solid cylinder", "thin hoop", "thin-walled hollow sphere"])
+        k = SHAPES[shape]
+        v0, mu = u(rng, 2, 9), rng.choice([0.1, 0.15, 0.2, 0.25, 0.3])
+        t = v0 * k / ((1 + k) * mu * G)
+        setup = (f"A {shape} is set down on a flat floor moving at {say(v0, 'm/s')} with no spin at all. The coefficient "
+                 f"of kinetic friction between it and the floor is {mu}. {g}")
+        pick = rng.choice(["time", "speed", "dist"])
+        if pick == "time":
+            ask, ans, unit = "How long does it slide before it starts rolling without slipping?", t, "s"
+        elif pick == "speed":
+            ask, ans, unit = "What is its speed once it rolls without slipping?", v0 / (1 + k), "m/s"
+        else:
+            ask = "How far does it travel before it starts rolling without slipping?"
+            ans, unit = v0 * t - 0.5 * mu * G * t * t, "m"
+        return dict(setup=setup, ask=ask, answer=ans, unit=unit, noise=noise, meta=dict(shape=shape, v0=v0, mu=mu))
+    L = u(rng, 0.5, 2)
+    d = round(rng.uniform(0.1, 0.45) * L, 3)
+    w = math.sqrt(2 * G * d / (L * L / 12 + d * d))
+    setup = (f"A uniform thin rod of length {say(L, 'm')} can swing freely in a vertical plane about a horizontal axle "
+             f"through a point {say(d, 'm')} from its center. It is held horizontal and released from rest. {g}")
+    return dict(setup=setup, ask="What is its angular speed when the rod first hangs vertically?", answer=w,
+                unit="rad/s", noise=noise, meta=dict(L=L, d=d))
