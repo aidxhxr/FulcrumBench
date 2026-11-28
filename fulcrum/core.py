@@ -4,11 +4,12 @@ from dataclasses import dataclass, field, asdict
 
 G = 9.81
 FAMILIES = {}
+DEEP = {}
 
 
-def family(name):
+def family(name, deep=False):
     def wrap(fn):
-        FAMILIES[name] = fn
+        (DEEP if deep else FAMILIES)[name] = fn
         return fn
     return wrap
 
@@ -92,7 +93,8 @@ class Say:
 
 
 def raw(name, level, seed, style="base"):
-    return FAMILIES[name](random.Random(f"{name}:{level}:{seed}"), level, Say(style, seed))
+    fn = DEEP[name] if name in DEEP else FAMILIES[name]
+    return fn(random.Random(f"{name}:{level}:{seed}"), level, Say(style, seed))
 
 
 def build(name, level, seed, style="base"):
