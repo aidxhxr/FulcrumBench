@@ -1,0 +1,181 @@
+import argparse
+import json
+import math
+import os
+from collections import defaultdict
+
+import numpy as np
+
+MODELS = {"inkling-2-mini": "Inkling 2 Mini", "qwen3.8-27b": "Qwen3.8-27B"}
+
+
+def load(paths):
+    rows = []
+    for p in paths:
+        rows += [json.loads(line) for line in open(p)]
+    return rows
+
+
+def boot(x, n=4000, seed=0):
+    x = np.asarray(x, float)
+    if len(x) == 0:
+        return float("nan"), float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    means = x[rng.integers(0, len(x), (n, len(x)))].mean(1)
+    return float(x.mean()), float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
+
+
+def mcnemar(b, c):
+    n = b + c
+    if n == 0:
+        return 1.0
+    k = min(b, c)
+    p = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, 2 * p)
+
+
+def per_item(runs, model, tol=None, probs=None):
+    acc = defaultdict(list)
+    for r in runs:
+        if r["model"] != model:
+            continue
+        ok = r["correct"]
+        if tol is not None and probs[r["id"]]["kind"] == "num":
+            p = probs[r["id"]]
+            ok = r["pred"] is not None and abs(r["pred"] - p["answer"]) <= max(tol * abs(p["answer"]), p["atol"])
+        acc[r["id"]].append(float(ok))
+    return {k: sum(v) / len(v) for k, v in acc.items()}
+
+
+def pct(t):
+    m, lo, hi = t
+    return f"{100 * m:.1f} ({100 * lo:.1f} to {100 * hi:.1f})"
+
+
+def main(args):
+    probs = {p["id"]: p for p in load(args.data)}
+    runs = [r for r in load(args.runs) if r["id"] in probs]
+    models = [m for m in MODELS if any(r["model"] == m for r in runs)]
+    acc = {m: per_item(runs, m) for m in models}
+    out, md = {}, []
+
+    def ids(f):
+        return [i for i in probs if f(probs[i]) and all(i in acc[m] for m in models)]
+
+    base = ids(lambda p: p["style"] == "base")
+    md.append("## Overall (base text problems)\n")
+    md.append("| model | items | accuracy % (95% CI) |\n|---|---|---|")
+    for m in models:
+        t = boot([acc[m][i] for i in base])
+        out[f"{m}/overall"] = t
+        md.append(f"| {MODELS[m]} | {len(base)} | {pct(t)} |")
+
+    if len(models) == 2:
+        a, b = models
+        d = boot([acc[b][i] - acc[a][i] for i in base])
+        b_only = sum(1 for i in base if acc[b][i] > acc[a][i])
+        a_only = sum(1 for i in base if acc[a][i] > acc[b][i])
+        out["diff"] = dict(diff=d, b_only=b_only, a_only=a_only, p=mcnemar(a_only, b_only))
+        md.append(f"\n{MODELS[b]} minus {MODELS[a]}: {100 * d[0]:+.1f} points (95% CI {100 * d[1]:+.1f} to "
+                  f"{100 * d[2]:+.1f}). Items only {MODELS[b]} solved: {b_only}; only {MODELS[a]}: {a_only}; "
+                  f"exact McNemar p = {out['diff']['p']:.2g}.")
+
+    fams = sorted({probs[i]["family"] for i in base})
+    md.append("\n## By family\n")
+    md.append("| family | " + " | ".join(MODELS[m] for m in models) + " |\n|---|" + "---|" * len(models))
+    for f in fams:
+        cells = []
+        for m in models:
+            t = boot([acc[m][i] for i in base if probs[i]["family"] == f])
+            out[f"{m}/family/{f}"] = t
+            cells.append(f"{100 * t[0]:.0f} ({100 * t[1]:.0f} to {100 * t[2]:.0f})")
+        md.append(f"| {f} | " + " | ".join(cells) + " |")
+
+    md.append("\n## By level\n")
+    md.append("| level | " + " | ".join(MODELS[m] for m in models) + " |\n|---|" + "---|" * len(models))
+    for lv in (1, 2, 3):
+        cells = []
+        for m in models:
+            t = boot([acc[m][i] for i in base if probs[i]["level"] == lv])
+            out[f"{m}/level/{lv}"] = t
+            cells.append(pct(t))
+        md.append(f"| {lv} | " + " | ".join(cells) + " |")
+
+    md.append("\n## Surface changes\n")
+    md.append("Same problem and answer, restated in other units or padded with irrelevant facts. Only items where the "
+              "variant text differs from the base text are counted.\n")
+    md.append("| model | variant | pairs | base % | variant % | change (95% CI) | right on base, wrong on variant |"
+              "\n|---|---|---|---|---|---|---|")
+    for m in models:
+        for style in ("units", "distractor"):
+            pairs = [(i.rsplit("-", 1)[0] + "-base", i) for i in ids(lambda p: p["style"] == style)]
+            pairs = [(b, v) for b, v in pairs if b in acc[m]]
+            if not pairs:
+                continue
+            d = boot([acc[m][v] - acc[m][b] for b, v in pairs])
+            right = [(b, v) for b, v in pairs if acc[m][b] > 0]
+            flip = sum(acc[m][b] - min(acc[m][b], acc[m][v]) for b, v in right) / max(1e-9, sum(acc[m][b] for b, v in right))
+            out[f"{m}/{style}"] = dict(n=len(pairs), base=np.mean([acc[m][b] for b, _ in pairs]),
+                                       var=np.mean([acc[m][v] for _, v in pairs]), diff=d, flip=flip)
+            md.append(f"| {MODELS[m]} | {style} | {len(pairs)} | {100 * out[f'{m}/{style}']['base']:.1f} | "
+                      f"{100 * out[f'{m}/{style}']['var']:.1f} | {100 * d[0]:+.1f} ({100 * d[1]:+.1f} to "
+                      f"{100 * d[2]:+.1f}) | {100 * flip:.1f}% |")
+
+    img = ids(lambda p: p["style"] == "image")
+    if img:
+        md.append("\n## Figures versus text\n")
+        md.append("Each image problem has a text twin with the same numbers and answer.\n")
+        md.append("| model | pairs | text % | image % | change (95% CI) |\n|---|---|---|---|---|")
+        for m in models:
+            pairs = [(i.replace("-image", "-twin"), i) for i in img if i.replace("-image", "-twin") in acc[m]]
+            d = boot([acc[m][v] - acc[m][t] for t, v in pairs])
+            tx, im = np.mean([acc[m][t] for t, _ in pairs]), np.mean([acc[m][v] for _, v in pairs])
+            out[f"{m}/image"] = dict(n=len(pairs), text=tx, image=im, diff=d)
+            md.append(f"| {MODELS[m]} | {len(pairs)} | {100 * tx:.1f} | {100 * im:.1f} | {100 * d[0]:+.1f} "
+                      f"({100 * d[1]:+.1f} to {100 * d[2]:+.1f}) |")
+        md.append("\n| figure set | " + " | ".join(f"{MODELS[m]} text / image" for m in models) + " |\n|---|"
+                  + "---|" * len(models))
+        for key in sorted({i.rsplit("-", 2)[0] for i in img}):
+            cells = []
+            for m in models:
+                sel = [i for i in img if i.startswith(key + "-")]
+                cells.append(f"{100 * np.mean([acc[m][i.replace('-image', '-twin')] for i in sel]):.0f} / "
+                             f"{100 * np.mean([acc[m][i] for i in sel]):.0f}")
+            md.append(f"| {key} | " + " | ".join(cells) + " |")
+
+    md.append("\n## Cost and failure modes (base text problems)\n")
+    md.append("| model | mean output tokens | median | hit the token limit % | no parsable answer % |"
+              "\n|---|---|---|---|---|")
+    for m in models:
+        rs = [r for r in runs if r["model"] == m and probs[r["id"]]["style"] == "base"]
+        toks = [r["completion_tokens"] for r in rs]
+        cut = np.mean([r["finish"] == "length" for r in rs])
+        none = np.mean([r["pred"] is None for r in rs])
+        out[f"{m}/tokens"] = dict(mean=float(np.mean(toks)), median=float(np.median(toks)), cut=float(cut),
+                                  none=float(none))
+        md.append(f"| {MODELS[m]} | {np.mean(toks):.0f} | {np.median(toks):.0f} | {100 * cut:.1f} | {100 * none:.1f} |")
+
+    md.append("\n## Tolerance check (numeric base problems)\n")
+    md.append("| model | 0.5% | 1% | 2% (default) | 5% |\n|---|---|---|---|---|")
+    numeric = [i for i in base if probs[i]["kind"] == "num"]
+    for m in models:
+        cells = []
+        for tol in (0.005, 0.01, 0.02, 0.05):
+            a2 = per_item(runs, m, tol, probs)
+            cells.append(f"{100 * np.mean([a2[i] for i in numeric]):.1f}")
+        md.append(f"| {MODELS[m]} | " + " | ".join(cells) + " |")
+
+    os.makedirs(args.out, exist_ok=True)
+    with open(os.path.join(args.out, "summary.json"), "w") as f:
+        json.dump(out, f, indent=1, default=float)
+    with open(os.path.join(args.out, "tables.md"), "w") as f:
+        f.write("\n".join(md) + "\n")
+    print("\n".join(md))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", nargs="+", default=["data/text.jsonl", "data/visual.jsonl"])
+    ap.add_argument("--runs", nargs="+", required=True)
+    ap.add_argument("--out", default="results")
+    main(ap.parse_args())
