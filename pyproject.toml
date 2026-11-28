@@ -1,0 +1,12 @@
+[project]
+name = "fulcrum"
+version = "0.1.0"
+description = "Procedurally generated physical reasoning benchmark"
+requires-python = ">=3.10"
+dependencies = ["numpy", "matplotlib", "openai"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["fulcrum"]
