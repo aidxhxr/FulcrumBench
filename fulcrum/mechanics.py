@@ -12,9 +12,10 @@ def projectile(rng, level, say):
     v = u(rng, 8, 30)
     th = rng.choice([20, 25, 30, 35, 40, 50, 55, 60, 65, 70])
     vx, vy = v * math.cos(math.radians(th)), v * math.sin(math.radians(th))
+    obj = "stone" if level == 2 else "ball"
     noise = [
-        f"The ball has a mass of {u(rng, 0.1, 0.6)} kg.",
-        "The ball is painted bright orange.",
+        f"The {obj} has a mass of {u(rng, 0.1, 0.6)} kg.",
+        f"The {obj} is painted bright orange.",
         f"The air temperature is {rng.randint(5, 30)} °C.",
     ]
     tail = "Ignore air resistance and use g = 9.81 m/s²."
