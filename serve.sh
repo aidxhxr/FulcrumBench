@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 VLLM=${VLLM:-vllm}
+[ -n "$CUDA_COMPAT" ] && export LD_LIBRARY_PATH=$CUDA_COMPAT${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 case $1 in
   inkling)
     MODEL=thinkingmachines/Inkling-2-Mini NAME=inkling-2-mini
