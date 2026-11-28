@@ -1,5 +1,6 @@
 import math
 
+from . import sim
 from .core import G, family, u
 
 
@@ -64,3 +65,76 @@ def projectile(rng, level, say):
             ask = "How far from the point on the ground where it was fired does the ball land?"
             ans, unit = abs(gx) * 2 * vy / G, "m"
     return dict(setup=setup, ask=ask, answer=ans, unit=unit, noise=noise, meta=meta)
+
+
+def _signed(say, v, unit="m/s"):
+    s = say(abs(v), unit)
+    return ("-" if v < 0 else "+") + s
+
+
+@family("collisions")
+def collisions(rng, level, say):
+    noise = [
+        f"The track is {u(rng, 2, 6)} m long.",
+        "The carts are painted different colors.",
+        f"The collision lasts about {rng.randint(5, 40)} ms.",
+    ]
+    if level == 1:
+        m1, m2 = u(rng, 0.5, 4), u(rng, 0.5, 4)
+        v1 = u(rng, 1, 6)
+        v2 = u(rng, 0.5, 5) * rng.choice([-1, 1])
+        vf = (m1 * v1 + m2 * v2) / (m1 + m2)
+        while abs(vf) < 0.2:
+            v1 = u(rng, 1, 6)
+            vf = (m1 * v1 + m2 * v2) / (m1 + m2)
+        setup = (f"On a frictionless track, a {say(m1, 'kg')} cart moving at {say(v1, 'm/s')} to the right collides "
+                 f"with a {say(m2, 'kg')} cart moving at {say(abs(v2), 'm/s')} to the {'right' if v2 > 0 else 'left'}. "
+                 f"The carts stick together.")
+        if rng.random() < 0.5:
+            ask, ans, unit = "What is their velocity just after the collision, taking rightward as positive?", vf, "m/s"
+        else:
+            lost = 0.5 * m1 * v1 ** 2 + 0.5 * m2 * v2 ** 2 - 0.5 * (m1 + m2) * vf ** 2
+            ask, ans, unit = "How much kinetic energy is lost in the collision?", lost, "J"
+        return dict(setup=setup, ask=ask, answer=ans, unit=unit, noise=noise, atol=0.01,
+                    meta=dict(m1=m1, m2=m2, v1=v1, v2=v2))
+    if level == 2:
+        if rng.random() < 0.5:
+            m, M, v = u(rng, 0.005, 0.03), u(rng, 1, 5), u(rng, 200, 600)
+            h = (m * v / (m + M)) ** 2 / (2 * G)
+            setup = (f"A {say(m, 'kg')} bullet moving horizontally at {say(v, 'm/s')} embeds itself in a "
+                     f"{say(M, 'kg')} wooden block hanging at rest from a long light string. Use g = 9.81 m/s².")
+            return dict(setup=setup, ask="How high does the block rise above its starting point?", answer=h * 100,
+                        unit="cm", noise=noise, meta=dict(m=m, M=M, v=v))
+        m1, m2 = u(rng, 0.5, 4), u(rng, 0.5, 4)
+        v1, v2 = u(rng, 1, 6), -u(rng, 0.3, 4)
+        e = rng.choice([0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
+        v2f = (m1 * v1 + m2 * v2 + m1 * e * (v1 - v2)) / (m1 + m2)
+        setup = (f"On a frictionless track, cart A ({say(m1, 'kg')}) moves right at {say(v1, 'm/s')} toward cart B "
+                 f"({say(m2, 'kg')}), which moves left at {say(abs(v2), 'm/s')}. The coefficient of restitution "
+                 f"for the collision is {e}.")
+        return dict(setup=setup, ask="What is the velocity of cart B after the collision, taking rightward as positive?",
+                    answer=v2f, unit="m/s", noise=noise, atol=0.01, meta=dict(m1=m1, m2=m2, v1=v1, v2=v2, e=e))
+    while True:
+        wall = rng.random() < 0.5
+        m = [rng.choice([1, 1.5, 2, 2.5, 3, 4, 5]) for _ in range(3)]
+        x = sorted(rng.sample(range(1, 10), 3))
+        v = [rng.choice([-3, -2, -1, 0, 1, 2, 3]) * 1.0 for _ in range(3)]
+        out = sim.chain(m, x, v, wall)
+        if out and 2 <= out[1] <= 9:
+            break
+    final, count = out
+    names = "ABC"
+    parts = [f"block {names[i]} ({say(float(m[i]), 'kg')}) starts at x = {say(float(x[i]), 'm')} with velocity "
+             f"{_signed(say, v[i])}" for i in range(3)]
+    setup = ("Three small blocks slide on a straight frictionless track and every collision is perfectly elastic. "
+             "Positions and velocities are positive to the right. Treat the blocks as points. "
+             + "; ".join(parts).capitalize()[0] + "; ".join(parts)[1:] + ".")
+    if wall:
+        setup += " A rigid wall stands at x = 0 m, to the left of every block, and blocks bounce off it elastically."
+    meta = dict(m=m, x=x, v=v, wall=wall)
+    if rng.random() < 0.5:
+        ask = "How many collisions happen in total" + (", counting bounces off the wall?" if wall else "?")
+        return dict(setup=setup, ask=ask, answer=count, kind="int", noise=noise, meta=meta)
+    k = rng.randrange(3)
+    return dict(setup=setup, ask=f"What is the final velocity of block {names[k]} after all collisions are over?",
+                answer=final[k], unit="m/s", atol=0.01, noise=noise, meta=meta)
