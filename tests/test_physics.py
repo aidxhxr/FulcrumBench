@@ -176,3 +176,19 @@ def test_lens_chain_by_ray_matrices():
                 if i < len(m["gaps"]):
                     M = gap(m["gaps"][i]) @ M
             assert -M[0, 1] / M[1, 1] == pytest.approx(p.answer, rel=1e-6)
+
+
+def test_stacks_have_at_most_one_failing_interface():
+    for fam, level, size in [("intuition", 3, None)] + [("deep-stack", lv, 2 * lv) for lv in range(1, 6)]:
+        for s in range(12):
+            m = build(fam, level, s).meta
+            L, ms, x = m["L"], m["m"], m["x"]
+            n = len(L)
+            fails = []
+            for k in range(n):
+                X = sum(ms[j] * (x[j] + L[j] / 2) for j in range(k, n)) / sum(ms[k:])
+                lo, hi = (-1e9, 0.0) if k == 0 else (x[k - 1], x[k - 1] + L[k - 1])
+                if not lo < X < hi:
+                    fails.append(k)
+            assert len(fails) <= 1
+            assert m["fail"] == (fails[0] if fails else None)
