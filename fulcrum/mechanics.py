@@ -1,7 +1,7 @@
 import math
 
 from . import sim
-from .core import G, family, u
+from .core import G, family, num, sig, u
 
 
 def _landing_time(vy, h):
@@ -321,3 +321,118 @@ def energy(rng, level, say):
              f"radius {say(R, 'm')}. It is released from rest at a height of {say(h, 'm')} above the bottom of the loop. {g}")
     return dict(setup=setup, ask="What force does the track exert on the bead at the top of the loop?", answer=n,
                 unit="N", noise=noise, meta=dict(R=R, m=m, h=h))
+
+
+MU = 3.986e14
+RE = 6.371e6
+EARTH = "Earth's radius is 6371 km and Earth's GM is 3.986 × 10^14 m³/s²."
+
+
+@family("orbits")
+def orbits(rng, level, say):
+    noise = [
+        f"The satellite has a mass of {rng.randint(100, 5000)} kg.",
+        f"The satellite was launched {rng.randint(1, 15)} years ago.",
+        "Its solar panels are 12 m across.",
+    ]
+    if level == 1:
+        h = float(rng.randint(20, 200) * 10)
+        r = RE + h * 1000
+        setup = f"A satellite is in a circular orbit {h:g} km above Earth's surface. {EARTH}"
+        if rng.random() < 0.5:
+            return dict(setup=setup, ask="What is its orbital speed?", answer=math.sqrt(MU / r), unit="m/s",
+                        noise=noise, meta=dict(h=h))
+        return dict(setup=setup, ask="What is its orbital period?", answer=2 * math.pi * math.sqrt(r ** 3 / MU) / 60,
+                    unit="minutes", noise=noise, meta=dict(h=h))
+    if level == 2:
+        kind = rng.choice(["escape", "kepler", "period"])
+        if kind == "escape":
+            M = sig(rng.uniform(1, 9), 3) * 10 ** rng.randint(22, 25)
+            R = float(rng.randint(150, 900) * 10)
+            setup = (f"A rocky planet has mass {num(M)} kg and radius {R:g} km. It has no atmosphere. "
+                     f"The gravitational constant is 6.674 × 10^-11 N·m²/kg².")
+            return dict(setup=setup, ask="What is the escape speed from its surface?",
+                        answer=math.sqrt(2 * 6.674e-11 * M / (R * 1000)) / 1000, unit="km/s", noise=noise[1:],
+                        meta=dict(M=M, R=R))
+        if kind == "kepler":
+            a1, t1 = float(rng.randint(100, 900)), u(rng, 1, 20)
+            a2 = float(rng.randint(100, 2000))
+            while abs(a2 - a1) < 50:
+                a2 = float(rng.randint(100, 2000))
+            setup = (f"Two small moons circle the same planet. Moon A has an orbital radius of {a1:g} thousand km and a "
+                     f"period of {t1:g} days. Moon B has an orbital radius of {a2:g} thousand km.")
+            return dict(setup=setup, ask="What is the orbital period of moon B?", answer=t1 * (a2 / a1) ** 1.5,
+                        unit="days", noise=noise[1:], meta=dict(a1=a1, t1=t1, a2=a2))
+        T = float(rng.randint(3, 30))
+        r = (MU * (T * 3600) ** 2 / (4 * math.pi ** 2)) ** (1 / 3)
+        setup = f"A satellite is to be placed in a circular orbit around Earth with a period of exactly {T:g} hours. {EARTH}"
+        return dict(setup=setup, ask="How high above Earth's surface must the orbit be?", answer=(r - RE) / 1000,
+                    unit="km", noise=noise, meta=dict(T=T))
+    h1 = float(rng.randint(20, 100) * 10)
+    h2 = float(rng.randint(150, 4000) * 10)
+    r1, r2 = RE + h1 * 1000, RE + h2 * 1000
+    a = (r1 + r2) / 2
+    setup = (f"A spacecraft moves from a circular orbit {h1:g} km above Earth to a circular orbit {h2:g} km above Earth "
+             f"using a Hohmann transfer with two short engine burns. {EARTH}")
+    if rng.random() < 0.6:
+        dv1 = math.sqrt(MU / r1) * (math.sqrt(2 * r2 / (r1 + r2)) - 1)
+        dv2 = math.sqrt(MU / r2) * (1 - math.sqrt(2 * r1 / (r1 + r2)))
+        return dict(setup=setup, ask="What is the total change in speed from the two burns?", answer=dv1 + dv2,
+                    unit="m/s", noise=noise, meta=dict(h1=h1, h2=h2))
+    return dict(setup=setup, ask="How long does the transfer take, from the first burn to the second?",
+                answer=math.pi * math.sqrt(a ** 3 / MU) / 60, unit="minutes", noise=noise, meta=dict(h1=h1, h2=h2))
+
+
+@family("mechanisms")
+def mechanisms(rng, level, say):
+    noise = [
+        "The gears are made of steel.",
+        f"The machine weighs {rng.randint(20, 400)} kg.",
+        f"The room temperature is {rng.randint(15, 30)} °C.",
+    ]
+    w = float(rng.randint(6, 60) * 10)
+    n = {1: rng.randint(3, 5), 2: rng.randint(4, 6), 3: rng.randint(5, 8)}[level]
+    parts = [("gear", rng.randint(10, 80))]
+    links = []
+    while len(parts) < n:
+        kind, size = parts[-1]
+        opts = ["mesh"] if kind == "gear" else ["open", "crossed"]
+        if level > 1 and (not links or links[-1] != "shaft"):
+            opts.append("shaft")
+        link = rng.choice(opts)
+        if link == "shaft":
+            nk = "pulley" if level == 3 and rng.random() < 0.5 else "gear"
+        else:
+            nk = kind
+        links.append(link)
+        parts.append((nk, rng.randint(10, 80) if nk == "gear" else rng.randint(5, 40)))
+    if links[-1] == "shaft":
+        links.pop()
+        parts.pop()
+    speed = w
+    for (k0, s0), link, (k1, s1) in zip(parts, links, parts[1:]):
+        if link != "shaft":
+            speed = speed * s0 / s1
+        if link in ("mesh", "crossed"):
+            speed = -speed
+    names = [chr(65 + i) for i in range(len(parts))]
+
+    def desc(i):
+        k, s = parts[i]
+        return f"{k} {names[i]} ({s} teeth)" if k == "gear" else f"{k} {names[i]} ({s} cm diameter)"
+
+    words = {"mesh": "meshes with", "shaft": "is fixed to the same shaft as", "open": "drives, by an open belt,",
+             "crossed": "drives, by a crossed belt,"}
+    lines = [f"{desc(0)} turns clockwise at {w:g} rpm."]
+    for i, link in enumerate(links):
+        if link == "shaft":
+            lines.append(f"{desc(i + 1)} is fixed to the same shaft as {parts[i][0]} {names[i]}.")
+        else:
+            lines.append(f"{parts[i][0].capitalize()} {names[i]} {words[link]} {desc(i + 1)}.")
+    lines = [x[0].upper() + x[1:] for x in lines]
+    if "open" in links or "crossed" in links:
+        lines.append("Belts do not slip.")
+    setup = "In a machine, all shafts are parallel and everything is viewed from the same side. " + " ".join(lines)
+    ask = (f"How fast does {parts[-1][0]} {names[-1]} turn? Give a signed value in rpm: positive for clockwise, "
+           f"negative for counterclockwise.")
+    return dict(setup=setup, ask=ask, answer=speed, unit="rpm", noise=noise, meta=dict(parts=parts, links=links, w=w))
