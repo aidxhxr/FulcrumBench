@@ -212,7 +212,7 @@ def main(args):
     hard = ids(lambda p: p["family"].startswith("hard-"))
     if hard:
         md.append("\n## Hard set\n")
-        md.append("20 problems per family, 2 samples each.\n")
+        md.append("20 problems per family, one sample each.\n")
         md.append("| family | " + " | ".join(MODELS[m] for m in models) + " |\n|---|" + "---|" * len(models))
         for f in sorted({probs[i]["family"] for i in hard}):
             cells = []
