@@ -191,13 +191,17 @@ def main(args):
                     row.append(f"{100 * t[0]:.0f}")
                 cells.append(" / ".join(row))
             md.append(f"| {f[5:]} | {SIZES[f]} | " + " | ".join(cells) + " |")
-        md.append("\n| model | depth set overall % (95% CI) | level 1 | level 5 |\n|---|---|---|---|")
+        md.append("\n| model | depth set overall % (95% CI) | level 1 | level 5 | hit the token limit % |"
+                  "\n|---|---|---|---|---|")
+        dset = set(deep)
         for m in models:
             t = boot([acc[m][i] for i in deep])
             l1 = boot([acc[m][i] for i in deep if probs[i]["level"] == 1])
             l5 = boot([acc[m][i] for i in deep if probs[i]["level"] == 5])
+            cut = np.mean([r["finish"] == "length" for r in runs if r["model"] == m and r["id"] in dset])
             out[f"{m}/deep"] = t
-            md.append(f"| {MODELS[m]} | {pct(t)} | {pct(l1)} | {pct(l5)} |")
+            out[f"{m}/deep_cut"] = float(cut)
+            md.append(f"| {MODELS[m]} | {pct(t)} | {pct(l1)} | {pct(l5)} | {100 * cut:.1f} |")
         if len(models) == 2:
             a, b = models
             d = boot([acc[b][i] - acc[a][i] for i in deep])
