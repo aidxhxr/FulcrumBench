@@ -9,6 +9,8 @@ import numpy as np
 from fulcrum.score import grade
 
 MODELS = {"inkling-2-mini": "Inkling 2 Mini", "qwen3.8-27b": "Qwen3.8-27B"}
+SIZES = {"deep-gears": "2 to 10 links", "deep-blocks": "2 to 6 blocks", "deep-lenses": "1 to 5 lenses",
+         "deep-ladder": "1 to 5 sections", "deep-stack": "2 to 10 blocks"}
 
 
 def load(paths):
@@ -49,6 +51,10 @@ def per_item(runs, model, tol=None, probs=None):
     return {k: sum(v) / len(v) for k, v in acc.items()}
 
 
+def plain(p):
+    return p["style"] == "base" and not p["family"].startswith("deep-")
+
+
 def why(r, p):
     if r["finish"] == "length":
         return "token limit"
@@ -86,7 +92,7 @@ def main(args):
     def ids(f):
         return [i for i in probs if f(probs[i]) and all(i in acc[m] for m in models)]
 
-    base = ids(lambda p: p["style"] == "base")
+    base = ids(plain)
     md.append("## Overall (base text problems)\n")
     md.append("| model | items | accuracy % (95% CI) |\n|---|---|---|")
     for m in models:
@@ -167,11 +173,41 @@ def main(args):
                              f"{100 * np.mean([acc[m][i] for i in sel]):.0f}")
             md.append(f"| {key} | " + " | ".join(cells) + " |")
 
+    deep = ids(lambda p: p["family"].startswith("deep-"))
+    if deep:
+        md.append("\n## Depth set\n")
+        md.append("Accuracy as chains get longer. Each cell pools 12 problems with 2 samples each.\n")
+        md.append("| family | size at levels 1 to 5 | " + " | ".join(MODELS[m] for m in models) + " |\n|---|---|"
+                  + "---|" * len(models))
+        for f in sorted({probs[i]["family"] for i in deep}):
+            cells = []
+            for m in models:
+                row = []
+                for lv in range(1, 6):
+                    t = boot([acc[m][i] for i in deep if probs[i]["family"] == f and probs[i]["level"] == lv])
+                    out[f"{m}/{f}/{lv}"] = t
+                    row.append(f"{100 * t[0]:.0f}")
+                cells.append(" / ".join(row))
+            md.append(f"| {f[5:]} | {SIZES[f]} | " + " | ".join(cells) + " |")
+        md.append("\n| model | depth set overall % (95% CI) | level 1 | level 5 |\n|---|---|---|---|")
+        for m in models:
+            t = boot([acc[m][i] for i in deep])
+            l1 = boot([acc[m][i] for i in deep if probs[i]["level"] == 1])
+            l5 = boot([acc[m][i] for i in deep if probs[i]["level"] == 5])
+            out[f"{m}/deep"] = t
+            md.append(f"| {MODELS[m]} | {pct(t)} | {pct(l1)} | {pct(l5)} |")
+        if len(models) == 2:
+            a, b = models
+            d = boot([acc[b][i] - acc[a][i] for i in deep])
+            out["deep_diff"] = d
+            md.append(f"\nOn the depth set, {MODELS[b]} minus {MODELS[a]}: {100 * d[0]:+.1f} points (95% CI "
+                      f"{100 * d[1]:+.1f} to {100 * d[2]:+.1f}).")
+
     md.append("\n## Cost and failure modes (base text problems)\n")
     md.append("| model | mean output tokens | median | hit the token limit % | no parsable answer % |"
               "\n|---|---|---|---|---|")
     for m in models:
-        rs = [r for r in runs if r["model"] == m and probs[r["id"]]["style"] == "base"]
+        rs = [r for r in runs if r["model"] == m and plain(probs[r["id"]])]
         toks = [r["completion_tokens"] for r in rs]
         cut = np.mean([r["finish"] == "length" for r in rs])
         none = np.mean([r["pred"] is None for r in rs])
@@ -184,7 +220,7 @@ def main(args):
     md.append("| model | wrong | " + " | ".join(kinds) + " |\n|---|---|" + "---|" * len(kinds))
     for m in models:
         counts = dict.fromkeys(kinds, 0)
-        wrong = [r for r in runs if r["model"] == m and probs[r["id"]]["style"] == "base" and not r["correct"]]
+        wrong = [r for r in runs if r["model"] == m and plain(probs[r["id"]]) and not r["correct"]]
         for r in wrong:
             counts[why(r, probs[r["id"]])] += 1
         out[f"{m}/errors"] = counts
@@ -211,7 +247,7 @@ def main(args):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", nargs="+", default=["data/text.jsonl", "data/visual.jsonl"])
+    ap.add_argument("--data", nargs="+", default=["data/text.jsonl", "data/visual.jsonl", "data/depth.jsonl"])
     ap.add_argument("--runs", nargs="+", required=True)
     ap.add_argument("--out", default="results")
     main(ap.parse_args())
