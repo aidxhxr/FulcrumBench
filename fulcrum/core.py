@@ -62,6 +62,7 @@ ALT = {
     "N": [("kN", lambda x: x / 1000)],
     "J": [("kJ", lambda x: x / 1000)],
     "Pa": [("kPa", lambda x: x / 1000)],
+    "kPa": [("Pa", lambda x: x * 1000), ("MPa", lambda x: x / 1000)],
     "°C": [("K", lambda x: x + 273.15)],
     "kg/m³": [("g/cm³", lambda x: x / 1000)],
     "N/m": [("N/cm", lambda x: x / 100)],
