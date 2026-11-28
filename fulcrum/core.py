@@ -91,10 +91,12 @@ class Say:
         return f"{num(x)} {unit}"
 
 
+def raw(name, level, seed, style="base"):
+    return FAMILIES[name](random.Random(f"{name}:{level}:{seed}"), level, Say(style, seed))
+
+
 def build(name, level, seed, style="base"):
-    rng = random.Random(f"{name}:{level}:{seed}")
-    say = Say(style, seed)
-    d = FAMILIES[name](rng, level, say)
+    d = raw(name, level, seed, style)
     setup = d["setup"]
     if style == "distractor":
         noise = list(d.get("noise", []))
