@@ -30,6 +30,7 @@ class Problem:
     rtol: float = 0.02
     atol: float = 0.0
     style: str = "base"
+    absolute: bool = False
     meta: dict = field(default_factory=dict)
     image: str = None
 
@@ -119,6 +120,7 @@ def build(name, level, seed, style="base"):
         rtol=d.get("rtol", 0.02),
         atol=d.get("atol", 0.0),
         style=style,
+        absolute=d.get("absolute", False),
         meta=d.get("meta", {}),
     )
 

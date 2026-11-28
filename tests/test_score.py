@@ -47,5 +47,7 @@ def test_grade_tolerances():
     assert grade(z, "ANSWER: 0.2 °C")[1]
     i = dict(kind="int", answer=4)
     assert grade(i, "ANSWER: 4 collisions")[1] and not grade(i, "ANSWER: 5")[1]
+    h = dict(kind="num", answer=6.17, rtol=0.02, atol=0.0, absolute=True)
+    assert grade(h, "ANSWER: -6.17 cm")[1]
     m = dict(kind="mc", answer="C", choices=["a", "b", "c"])
     assert grade(m, "ANSWER: C")[1] and not grade(m, "ANSWER: A")[1]

@@ -84,4 +84,6 @@ def grade(p, text):
     if p["kind"] == "int":
         return pred, abs(pred - p["answer"]) < 1e-9
     a = p["answer"]
+    if p.get("absolute"):
+        pred, a = abs(pred), abs(a)
     return pred, abs(pred - a) <= max(p["rtol"] * abs(a), p["atol"])

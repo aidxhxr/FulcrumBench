@@ -87,7 +87,7 @@ def optics(rng, level, say):
         h = u(rng, 1, 10)
         setup = setup.replace("An object stands", f"An object {say(h, 'cm')} tall stands")
         return dict(setup=setup, ask="How tall is the image?", answer=h * di / o, unit="cm", noise=noise,
-                    meta=dict(f=f, o=o, h=h))
+                    absolute=True, meta=dict(f=f, o=o, h=h))
     if level == 2:
         kind = rng.choice(["snell", "critical", "diverging"])
         if kind == "snell":
