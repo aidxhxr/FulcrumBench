@@ -53,6 +53,22 @@ TRAIN = [
 ]
 
 
+def _support(k, L, x):
+    return (-1e9, 0.0) if k == 0 else (x[k - 1], x[k - 1] + L[k - 1])
+
+
+def _inside(X, lo, hi):
+    return lo + 0.5 < X < hi - 0.5
+
+
+def _clear(X, lo, hi):
+    return min(abs(X - lo), abs(X - hi)) >= 0.5
+
+
+def _com(m, pos):
+    return sum(a * b for a, b in zip(m, pos)) / sum(m)
+
+
 def _stack(rng, size=None, bias=0.3):
     want = rng.choice(["stable", "table", "upper"])
     while True:
@@ -63,17 +79,24 @@ def _stack(rng, size=None, bias=0.3):
         for k in range(1, n):
             lo, hi = x[-1] - L[k] + 2, x[-1] + L[k - 1] - 2
             x.append(float(rng.randint(int(lo + (hi - lo) * bias), int(hi))))
-        fail, ok = None, True
-        for k in range(n):
-            M = sum(m[k:])
-            X = sum(m[j] * (x[j] + L[j] / 2) for j in range(k, n)) / M
-            lo, hi = (-1e9, 0.0) if k == 0 else (x[k - 1], x[k - 1] + L[k - 1])
-            if min(abs(X - lo), abs(X - hi)) < 0.5:
-                ok = False
-            if fail is None and not lo < X < hi:
-                fail = k
+        mid = [x[j] + L[j] / 2 for j in range(n)]
+        coms = [_com(m[k:], mid[k:]) for k in range(n)]
+        if not all(_clear(coms[k], *_support(k, L, x)) for k in range(n)):
+            continue
+        fails = [k for k in range(n) if not _inside(coms[k], *_support(k, L, x))]
+        if len(fails) > 1:
+            continue
+        fail = fails[0] if fails else None
+        if fail:
+            lo, hi = _support(fail, L, x)
+            pivot = hi if coms[fail] > hi else lo
+            heavy = sum(m[fail:])
+            if not all(_inside(_com(m[j:fail], mid[j:fail]), *_support(j, L, x)) and
+                       _inside(_com(m[j:fail] + [heavy], mid[j:fail] + [pivot]), *_support(j, L, x))
+                       for j in range(fail)):
+                continue
         got = "stable" if fail is None else "table" if fail == 0 else "upper"
-        if ok and got == want:
+        if got == want:
             return n, L, m, x, fail
 
 
