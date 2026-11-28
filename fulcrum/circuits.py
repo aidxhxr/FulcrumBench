@@ -64,7 +64,7 @@ def circuits(rng, level, say):
         par = rng.random() < 0.5
         how = "in parallel" if par else "in series"
         Rt = R1 * R2 / (R1 + R2) if par else R1 + R2
-        setup = f"A {V:g} V battery is connected across two resistors, {R1:g} Ω and {R2:g} Ω, wired {how}. {ideal}"
+        setup = f"A {V:g} V battery is connected across two resistors, {say(R1, 'Ω')} and {say(R2, 'Ω')}, wired {how}. {ideal}"
         pick = rng.choice(["current", "power"])
         if pick == "current":
             return dict(setup=setup, ask="What current does the battery supply?", answer=1000 * V / Rt, unit="mA",
@@ -78,7 +78,7 @@ def circuits(rng, level, say):
         vals = {k: _r(rng) for k in names}
         t = _tree(rng, names, rng.choice("SP"))
         Rt = _value(t, vals)
-        listing = ", ".join(f"{k} = {vals[k]:g} Ω" for k in names)
+        listing = ", ".join(f"{k} = {say(vals[k], 'Ω')}" for k in names)
         setup = f"A network is built from resistors {listing}. The network is {_say(t)}. Square brackets group sub-networks."
         if rng.random() < 0.5:
             return dict(setup=setup, ask="What is the equivalent resistance of the network?", answer=Rt, unit="Ω",
@@ -103,7 +103,7 @@ def circuits(rng, level, say):
     lines = []
     for i, (p, q, R, E) in enumerate(branches):
         a, b = ("ground" if p == "G" else f"node {p}"), ("ground" if q == "G" else f"node {q}")
-        s = f"Branch {i + 1} runs from {a} to {b} through a {R:g} Ω resistor"
+        s = f"Branch {i + 1} runs from {a} to {b} through a {say(R, 'Ω')} resistor"
         if E:
             side = b if E > 0 else a
             s += f" in series with a {abs(E):g} V battery whose positive terminal faces {side}"

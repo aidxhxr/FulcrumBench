@@ -338,7 +338,7 @@ def orbits(rng, level, say):
     if level == 1:
         h = float(rng.randint(20, 200) * 10)
         r = RE + h * 1000
-        setup = f"A satellite is in a circular orbit {h:g} km above Earth's surface. {EARTH}"
+        setup = f"A satellite is in a circular orbit {say(h, 'km')} above Earth's surface. {EARTH}"
         if rng.random() < 0.5:
             return dict(setup=setup, ask="What is its orbital speed?", answer=math.sqrt(MU / r), unit="m/s",
                         noise=noise, meta=dict(h=h))
@@ -359,20 +359,20 @@ def orbits(rng, level, say):
             a2 = float(rng.randint(100, 2000))
             while abs(a2 - a1) < 50:
                 a2 = float(rng.randint(100, 2000))
-            setup = (f"Two small moons circle the same planet. Moon A has an orbital radius of {a1:g} thousand km and a "
-                     f"period of {t1:g} days. Moon B has an orbital radius of {a2:g} thousand km.")
+            setup = (f"Two small moons circle the same planet. Moon A has an orbital radius of {say(a1 * 1000, 'km')} and a "
+                     f"period of {say(t1, 'days')}. Moon B has an orbital radius of {say(a2 * 1000, 'km')}.")
             return dict(setup=setup, ask="What is the orbital period of moon B?", answer=t1 * (a2 / a1) ** 1.5,
                         unit="days", noise=noise[1:], meta=dict(a1=a1, t1=t1, a2=a2))
         T = float(rng.randint(3, 30))
         r = (MU * (T * 3600) ** 2 / (4 * math.pi ** 2)) ** (1 / 3)
-        setup = f"A satellite is to be placed in a circular orbit around Earth with a period of exactly {T:g} hours. {EARTH}"
+        setup = f"A satellite is to be placed in a circular orbit around Earth with a period of exactly {say(T, 'hours')}. {EARTH}"
         return dict(setup=setup, ask="How high above Earth's surface must the orbit be?", answer=(r - RE) / 1000,
                     unit="km", noise=noise, meta=dict(T=T))
     h1 = float(rng.randint(20, 100) * 10)
     h2 = float(rng.randint(150, 4000) * 10)
     r1, r2 = RE + h1 * 1000, RE + h2 * 1000
     a = (r1 + r2) / 2
-    setup = (f"A spacecraft moves from a circular orbit {h1:g} km above Earth to a circular orbit {h2:g} km above Earth "
+    setup = (f"A spacecraft moves from a circular orbit {say(h1, 'km')} above Earth to a circular orbit {say(h2, 'km')} above Earth "
              f"using a Hohmann transfer with two short engine burns. {EARTH}")
     if rng.random() < 0.6:
         dv1 = math.sqrt(MU / r1) * (math.sqrt(2 * r2 / (r1 + r2)) - 1)
@@ -419,11 +419,11 @@ def mechanisms(rng, level, say):
 
     def desc(i):
         k, s = parts[i]
-        return f"{k} {names[i]} ({s} teeth)" if k == "gear" else f"{k} {names[i]} ({s} cm diameter)"
+        return f"{k} {names[i]} ({s} teeth)" if k == "gear" else f"{k} {names[i]} ({say(float(s), 'cm')} diameter)"
 
     words = {"mesh": "meshes with", "shaft": "is fixed to the same shaft as", "open": "drives, by an open belt,",
              "crossed": "drives, by a crossed belt,"}
-    lines = [f"{desc(0)} turns clockwise at {w:g} rpm."]
+    lines = [f"{desc(0)} turns clockwise at {say(w, 'rpm')}."]
     for i, link in enumerate(links):
         if link == "shaft":
             lines.append(f"{desc(i + 1)} is fixed to the same shaft as {parts[i][0]} {names[i]}.")

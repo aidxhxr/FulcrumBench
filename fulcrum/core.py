@@ -56,6 +56,7 @@ def num(x):
 ALT = {
     "m": [("cm", lambda x: x * 100), ("mm", lambda x: x * 1000), ("km", lambda x: x / 1000)],
     "cm": [("m", lambda x: x / 100), ("mm", lambda x: x * 10)],
+    "km": [("m", lambda x: x * 1000)],
     "kg": [("g", lambda x: x * 1000)],
     "m/s": [("km/h", lambda x: x * 3.6), ("cm/s", lambda x: x * 100)],
     "s": [("ms", lambda x: x * 1000)],
@@ -69,6 +70,9 @@ ALT = {
     "m²": [("cm²", lambda x: x * 1e4)],
     "m³": [("L", lambda x: x * 1000)],
     "Ω": [("kΩ", lambda x: x / 1000)],
+    "rpm": [("degrees per second", lambda x: x * 6)],
+    "hours": [("minutes", lambda x: x * 60)],
+    "days": [("hours", lambda x: x * 24)],
 }
 
 
@@ -80,7 +84,7 @@ class Say:
 
     def __call__(self, x, unit):
         if self.style == "units" and unit in ALT and self.rng.random() < 0.75:
-            opts = [(name, f(x)) for name, f in ALT[unit] if 0.1 <= abs(f(x)) < 1e5]
+            opts = [(name, f(x)) for name, f in ALT[unit] if 0.1 <= abs(f(x)) < 1e7]
             if opts:
                 name, y = self.rng.choice(opts)
                 return f"{num(y)} {name}"
