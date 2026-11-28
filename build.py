@@ -2,7 +2,7 @@ import json
 import sys
 from collections import Counter
 
-from fulcrum import FAMILIES, build, prompt
+from fulcrum import DEEP, FAMILIES, build, prompt
 from fulcrum import visual
 
 N_BASE, N_VAR = 16, 6
@@ -28,6 +28,10 @@ def items():
     return out
 
 
+def deep(seeds=12):
+    return [build(f, lv, s) for f in DEEP for lv in range(1, 6) for s in range(seeds)]
+
+
 def write(path, ps):
     with open(path, "w") as f:
         for p in ps:
@@ -39,3 +43,4 @@ if __name__ == "__main__":
     root = sys.argv[1] if len(sys.argv) > 1 else "data"
     write(f"{root}/text.jsonl", items())
     write(f"{root}/visual.jsonl", visual.items(root))
+    write(f"{root}/depth.jsonl", deep())
