@@ -6,6 +6,8 @@ from collections import defaultdict
 
 import numpy as np
 
+from fulcrum.score import grade
+
 MODELS = {"inkling-2-mini": "Inkling 2 Mini", "qwen3.8-27b": "Qwen3.8-27B"}
 
 
@@ -75,6 +77,8 @@ def pct(t):
 def main(args):
     probs = {p["id"]: p for p in load(args.data)}
     runs = [r for r in load(args.runs) if r["id"] in probs]
+    for r in runs:
+        r["pred"], r["correct"] = grade(probs[r["id"]], r["content"])
     models = [m for m in MODELS if any(r["model"] == m for r in runs)]
     acc = {m: per_item(runs, m) for m in models}
     out, md = {}, []
