@@ -392,16 +392,20 @@ def mechanisms(rng, level, say):
     ]
     w = float(rng.randint(6, 60) * 10)
     n = {1: rng.randint(3, 5), 2: rng.randint(4, 6), 3: rng.randint(5, 8)}[level]
+    return dict(train(rng, n, w, level > 1, level == 3, say), noise=noise)
+
+
+def train(rng, n, w, shafts, pulleys, say):
     parts = [("gear", rng.randint(10, 80))]
     links = []
     while len(parts) < n:
         kind, size = parts[-1]
         opts = ["mesh"] if kind == "gear" else ["open", "crossed"]
-        if level > 1 and (not links or links[-1] != "shaft"):
+        if shafts and (not links or links[-1] != "shaft"):
             opts.append("shaft")
         link = rng.choice(opts)
         if link == "shaft":
-            nk = "pulley" if level == 3 and rng.random() < 0.5 else "gear"
+            nk = "pulley" if pulleys and rng.random() < 0.5 else "gear"
         else:
             nk = kind
         links.append(link)
@@ -435,4 +439,4 @@ def mechanisms(rng, level, say):
     setup = "In a machine, all shafts are parallel and everything is viewed from the same side. " + " ".join(lines)
     ask = (f"How fast does {parts[-1][0]} {names[-1]} turn? Give a signed value in rpm: positive for clockwise, "
            f"negative for counterclockwise.")
-    return dict(setup=setup, ask=ask, answer=speed, unit="rpm", noise=noise, meta=dict(parts=parts, links=links, w=w))
+    return dict(setup=setup, ask=ask, answer=speed, unit="rpm", meta=dict(parts=parts, links=links, w=w))

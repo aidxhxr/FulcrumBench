@@ -53,16 +53,16 @@ TRAIN = [
 ]
 
 
-def _stack(rng):
+def _stack(rng, size=None, bias=0.3):
     want = rng.choice(["stable", "table", "upper"])
     while True:
-        n = rng.randint(3, 5)
+        n = size or rng.randint(3, 5)
         L = [float(rng.randint(10, 40)) for _ in range(n)]
         m = [u(rng, 0.2, 3) for _ in range(n)]
         x = [-L[0] + float(rng.randint(1, int(L[0] * 0.8)))]
         for k in range(1, n):
             lo, hi = x[-1] - L[k] + 2, x[-1] + L[k - 1] - 2
-            x.append(float(rng.randint(int(lo + (hi - lo) * 0.3), int(hi))))
+            x.append(float(rng.randint(int(lo + (hi - lo) * bias), int(hi))))
         fail, ok = None, True
         for k in range(n):
             M = sum(m[k:])
@@ -110,7 +110,11 @@ def intuition(rng, level, say):
         setup, ask, choices, idx = PUZZLES[say.seed % len(PUZZLES)]
         return dict(setup=setup, ask=ask, answer=chr(65 + idx), kind="mc", choices=list(choices), noise=noise,
                     meta={})
-    n, L, m, x, fail = _stack(rng)
+    return stack_problem(rng, say, noise)
+
+
+def stack_problem(rng, say, noise, size=None, bias=0.3):
+    n, L, m, x, fail = _stack(rng, size, bias)
     lines = [f"block {k + 1} is {say(L[k], 'cm')} long, has mass {say(m[k], 'kg')}, and its left end is at "
              f"x = {x[k]:g} cm" for k in range(n)]
     setup = ("Uniform rectangular blocks are stacked on a table. The table's right edge is at x = 0 cm and the table "
