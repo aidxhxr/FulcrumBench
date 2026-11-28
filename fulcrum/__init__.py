@@ -1,2 +1,2 @@
 from .core import FAMILIES, Problem, build, prompt
-from . import circuits, mechanics, waves
+from . import circuits, matter, mechanics, waves
