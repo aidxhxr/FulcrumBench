@@ -1,4 +1,5 @@
 import argparse
+import gzip
 import json
 import math
 import os
@@ -16,7 +17,8 @@ SIZES = {"deep-gears": "2 to 10 links", "deep-blocks": "2 to 6 blocks", "deep-le
 def load(paths):
     rows = []
     for p in paths:
-        rows += [json.loads(line) for line in open(p)]
+        with (gzip.open(p, "rt") if p.endswith(".gz") else open(p)) as f:
+            rows += [json.loads(line) for line in f]
     return rows
 
 
@@ -203,6 +205,33 @@ def main(args):
             md.append(f"\nOn the depth set, {MODELS[b]} minus {MODELS[a]}: {100 * d[0]:+.1f} points (95% CI "
                       f"{100 * d[1]:+.1f} to {100 * d[2]:+.1f}).")
 
+    hard = ids(lambda p: p["family"].startswith("hard-"))
+    if hard:
+        md.append("\n## Hard set\n")
+        md.append("20 problems per family, 2 samples each.\n")
+        md.append("| family | " + " | ".join(MODELS[m] for m in models) + " |\n|---|" + "---|" * len(models))
+        for f in sorted({probs[i]["family"] for i in hard}):
+            cells = []
+            for m in models:
+                t = boot([acc[m][i] for i in hard if probs[i]["family"] == f])
+                out[f"{m}/{f}"] = t
+                cells.append(f"{100 * t[0]:.0f} ({100 * t[1]:.0f} to {100 * t[2]:.0f})")
+            md.append(f"| {f[5:]} | " + " | ".join(cells) + " |")
+        md.append("\n| model | hard set overall % (95% CI) | hit the token limit % | mean output tokens |"
+                  "\n|---|---|---|---|")
+        for m in models:
+            t = boot([acc[m][i] for i in hard])
+            rs = [r for r in runs if r["model"] == m and r["id"] in set(hard)]
+            out[f"{m}/hard"] = t
+            md.append(f"| {MODELS[m]} | {pct(t)} | {100 * np.mean([r['finish'] == 'length' for r in rs]):.1f} | "
+                      f"{np.mean([r['completion_tokens'] for r in rs]):.0f} |")
+        if len(models) == 2:
+            a, b = models
+            d = boot([acc[b][i] - acc[a][i] for i in hard])
+            out["hard_diff"] = d
+            md.append(f"\nOn the hard set, {MODELS[b]} minus {MODELS[a]}: {100 * d[0]:+.1f} points (95% CI "
+                      f"{100 * d[1]:+.1f} to {100 * d[2]:+.1f}).")
+
     md.append("\n## Cost and failure modes (base text problems)\n")
     md.append("| model | mean output tokens | median | hit the token limit % | no parsable answer % |"
               "\n|---|---|---|---|---|")
@@ -247,7 +276,8 @@ def main(args):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", nargs="+", default=["data/text.jsonl", "data/visual.jsonl", "data/depth.jsonl"])
+    ap.add_argument("--data", nargs="+", default=["data/text.jsonl", "data/visual.jsonl", "data/depth.jsonl",
+                                                  "data/hard.jsonl"])
     ap.add_argument("--runs", nargs="+", required=True)
     ap.add_argument("--out", default="results")
     main(ap.parse_args())
