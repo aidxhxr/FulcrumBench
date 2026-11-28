@@ -138,3 +138,65 @@ def collisions(rng, level, say):
     k = rng.randrange(3)
     return dict(setup=setup, ask=f"What is the final velocity of block {names[k]} after all collisions are over?",
                 answer=final[k], unit="m/s", atol=0.01, noise=noise, meta=meta)
+
+
+@family("statics")
+def statics(rng, level, say):
+    noise = [
+        f"The room is {u(rng, 2.5, 4)} m tall.",
+        "The plank is made of oak.",
+        f"The experiment takes {rng.randint(2, 15)} minutes.",
+    ]
+    g = "Use g = 9.81 m/s²."
+    if level == 1:
+        L = u(rng, 3, 5)
+        m1, m2 = u(rng, 20, 45), u(rng, 25, 60)
+        d1 = round(rng.uniform(0.3, 0.95) * L / 2, 2)
+        while m1 * d1 / m2 > 0.95 * L / 2:
+            d1 = round(rng.uniform(0.2, 0.95) * L / 2, 2)
+        setup = (f"A uniform plank {say(L, 'm')} long is balanced on a pivot at its middle. A child of mass "
+                 f"{say(m1, 'kg')} sits {say(d1, 'm')} to the left of the pivot.")
+        ask = f"How far to the right of the pivot must a second child of mass {say(m2, 'kg')} sit to keep the plank level?"
+        return dict(setup=setup, ask=ask, answer=m1 * d1 / m2, unit="m", noise=noise,
+                    meta=dict(L=L, m1=m1, m2=m2, d1=d1, kind="seesaw"))
+    if level == 2:
+        kind = rng.choice(["beam", "cables", "offset"])
+        if kind == "beam":
+            L, M, m = u(rng, 3, 8), u(rng, 10, 60), u(rng, 20, 120)
+            x = round(rng.uniform(0.1, 0.9) * L, 2)
+            fr = (M * G * L / 2 + m * G * x) / L
+            setup = (f"A uniform beam of mass {say(M, 'kg')} and length {say(L, 'm')} rests on two supports, one at each "
+                     f"end. A {say(m, 'kg')} crate sits on the beam {say(x, 'm')} from the left end. {g}")
+            return dict(setup=setup, ask="What upward force does the right support exert on the beam?", answer=fr,
+                        unit="N", noise=noise, meta=dict(L=L, M=M, m=m, x=x, kind=kind))
+        if kind == "cables":
+            m = u(rng, 5, 40)
+            a, b = rng.sample([20, 25, 30, 35, 40, 45, 50, 55, 60, 65], 2)
+            t1 = m * G * math.cos(math.radians(b)) / math.sin(math.radians(a + b))
+            setup = (f"A {say(m, 'kg')} sign hangs at rest from two cables tied at the same point above it. The left cable "
+                     f"makes {a}° with the horizontal and the right cable makes {b}° with the horizontal. {g}")
+            return dict(setup=setup, ask="What is the tension in the left cable?", answer=t1, unit="N", noise=noise,
+                        meta=dict(m=m, a=a, b=b, kind=kind))
+        while True:
+            L, M = u(rng, 3, 6), u(rng, 5, 30)
+            p = round(rng.uniform(0.15, 0.45) * L, 2)
+            ml = u(rng, 20, 80)
+            mr = (ml * p - M * (L / 2 - p)) / (L - p)
+            if mr > 1:
+                break
+        setup = (f"A uniform plank of mass {say(M, 'kg')} and length {say(L, 'm')} rests on a pivot {say(p, 'm')} from "
+                 f"its left end. A {say(ml, 'kg')} weight hangs from the left end.")
+        return dict(setup=setup, ask="What mass must hang from the right end so that the plank stays level?",
+                    answer=mr, unit="kg", noise=noise, meta=dict(L=L, M=M, p=p, ml=ml, kind=kind))
+    while True:
+        L, M, m = u(rng, 3, 6), u(rng, 8, 25), u(rng, 50, 95)
+        th = rng.choice([50, 55, 60, 65, 70, 75])
+        mu = rng.choice([0.25, 0.3, 0.35, 0.4, 0.45, 0.5])
+        s = L * (mu * (M + m) * math.tan(math.radians(th)) - M / 2) / m
+        if 0.15 * L < s < 0.9 * L:
+            break
+    setup = (f"A uniform ladder of mass {say(M, 'kg')} and length {say(L, 'm')} leans against a frictionless vertical "
+             f"wall, making {th}° with the floor. The coefficient of static friction between the ladder and the floor is "
+             f"{mu}. A person of mass {say(m, 'kg')} starts climbing. {g}")
+    ask = "How far along the ladder, measured from its base, can the person climb before the ladder starts to slip?"
+    return dict(setup=setup, ask=ask, answer=s, unit="m", noise=noise, meta=dict(L=L, M=M, m=m, th=th, mu=mu))
