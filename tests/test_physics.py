@@ -147,3 +147,32 @@ def test_resistor_trees_by_nodal_analysis():
         v = solve(branches, nodes)
         i = sum((v[a] - v[b]) / vals[r] for a, b, r in edges if a == "T")
         assert v["T"] / i == pytest.approx(_value(tree, vals), rel=1e-6)
+
+
+def test_ladder_by_nodal_analysis():
+    for lv in range(1, 6):
+        for s in range(6):
+            p = build("deep-ladder", lv, s)
+            m = p.meta
+            nodes = ["P"] + [f"J{i + 1}" for i in range(lv)]
+            branches = [("G", "P", 1e-9, m["V"])]
+            for i in range(lv):
+                branches.append((nodes[i], nodes[i + 1], m["A"][i], 0.0))
+                branches.append((nodes[i + 1], "G", m["B"][i], 0.0))
+            v = solve(branches, nodes)
+            assert 1000 * v[nodes[-1]] == pytest.approx(p.answer, rel=1e-6)
+
+
+def test_lens_chain_by_ray_matrices():
+    lens = lambda f: np.array([[1, 0], [-1 / f, 1]])
+    gap = lambda d: np.array([[1, d], [0, 1]])
+    for lv in range(1, 6):
+        for s in range(6):
+            p = build("deep-lenses", lv, s)
+            m = p.meta
+            M = gap(m["o"])
+            for i, f in enumerate(m["f"]):
+                M = lens(f) @ M
+                if i < len(m["gaps"]):
+                    M = gap(m["gaps"][i]) @ M
+            assert -M[0, 1] / M[1, 1] == pytest.approx(p.answer, rel=1e-6)
