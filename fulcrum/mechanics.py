@@ -262,3 +262,62 @@ def rotation(rng, level, say):
              f"through a point {say(d, 'm')} from its center. It is held horizontal and released from rest. {g}")
     return dict(setup=setup, ask="What is its angular speed when the rod first hangs vertically?", answer=w,
                 unit="rad/s", noise=noise, meta=dict(L=L, d=d))
+
+
+@family("energy")
+def energy(rng, level, say):
+    noise = [
+        f"The block is {u(rng, 5, 30)} cm wide.",
+        "The block is made of pine.",
+        f"The ramp was built {rng.randint(2, 30)} days ago.",
+    ]
+    g = "Use g = 9.81 m/s²."
+    th = rng.choice([20, 25, 30, 35, 40, 45])
+    s, c = math.sin(math.radians(th)), math.cos(math.radians(th))
+    if level == 1:
+        L = u(rng, 1, 8)
+        mu = rng.choice([0.05, 0.1, 0.15, 0.2, 0.25])
+        while mu > 0.8 * math.tan(math.radians(th)):
+            mu = round(mu / 2, 3)
+        setup = (f"A block starts from rest and slides {say(L, 'm')} down a ramp inclined at {th}° to the horizontal. "
+                 f"The coefficient of kinetic friction is {mu}. {g}")
+        return dict(setup=setup, ask="How fast is it moving at the end of that distance?",
+                    answer=math.sqrt(2 * G * L * (s - mu * c)), unit="m/s", noise=noise, meta=dict(L=L, th=th, mu=mu))
+    if level == 2:
+        if rng.random() < 0.5:
+            L = u(rng, 1, 6)
+            mu1, mu2 = rng.choice([0.05, 0.1, 0.15]), rng.choice([0.2, 0.3, 0.4, 0.5])
+            v2 = 2 * G * L * (s - mu1 * c)
+            setup = (f"A block starts from rest and slides {say(L, 'm')} down a ramp inclined at {th}° with coefficient "
+                     f"of kinetic friction {mu1}. At the bottom it moves smoothly onto a level floor where the coefficient "
+                     f"of kinetic friction is {mu2}. {g}")
+            return dict(setup=setup, ask="How far along the floor does it slide before stopping?",
+                        answer=v2 / (2 * mu2 * G), unit="m", noise=noise, meta=dict(L=L, th=th, mu1=mu1, mu2=mu2))
+        v0, mu = u(rng, 2, 10), rng.choice([0.1, 0.2, 0.3, 0.4])
+        setup = (f"A block is given a push so that it starts up a ramp inclined at {th}° at {say(v0, 'm/s')}. The "
+                 f"coefficient of kinetic friction is {mu}. {g}")
+        return dict(setup=setup, ask="How far up the ramp does it travel before it momentarily stops?",
+                    answer=v0 * v0 / (2 * G * (s + mu * c)), unit="m", noise=noise, meta=dict(v0=v0, th=th, mu=mu))
+    if rng.random() < 0.5:
+        while True:
+            k, x, m = u(rng, 200, 2000), u(rng, 0.05, 0.3), u(rng, 0.2, 3)
+            mu = rng.choice([0.1, 0.15, 0.2, 0.25, 0.3])
+            dist = k * x * x / (2 * m * G * (s + mu * c))
+            if dist > 1.5 * x:
+                break
+        setup = (f"A {say(m, 'kg')} block sits at the bottom of a ramp inclined at {th}°, pressed against a spring of "
+                 f"stiffness {say(k, 'N/m')} that lies along the ramp and is compressed by {say(x, 'm')}. The block is "
+                 f"released and the spring pushes it up the ramp. The coefficient of kinetic friction is {mu} along the "
+                 f"whole path. {g}")
+        ask = "How far along the ramp, measured from its release point, does the block travel before it stops?"
+        return dict(setup=setup, ask=ask, answer=dist, unit="m", noise=noise, meta=dict(k=k, x=x, m=m, th=th, mu=mu))
+    while True:
+        R, m = u(rng, 0.3, 2), u(rng, 0.1, 2)
+        h = round(rng.uniform(2.6, 4.5) * R, 2)
+        n = m * 2 * G * (h - 2 * R) / R - m * G
+        if n > 0.5:
+            break
+    setup = (f"A {say(m, 'kg')} bead slides without friction along a track that ends in a vertical circular loop of "
+             f"radius {say(R, 'm')}. It is released from rest at a height of {say(h, 'm')} above the bottom of the loop. {g}")
+    return dict(setup=setup, ask="What force does the track exert on the bead at the top of the loop?", answer=n,
+                unit="N", noise=noise, meta=dict(R=R, m=m, h=h))
