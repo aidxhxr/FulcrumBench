@@ -58,3 +58,88 @@ def oscillations(rng, level, say):
              f"stiffness {say(k, 'N/m')}. It lands on the spring and compresses it. {g}")
     return dict(setup=setup, ask="What is the maximum compression of the spring?", answer=x, unit="m",
                 noise=noise[:2], meta=dict(m=m, k=k, h=h))
+
+
+MEDIA = {"air": 1.00, "water": 1.33, "ethanol": 1.36, "acrylic": 1.49, "crown glass": 1.52, "flint glass": 1.62,
+         "sapphire": 1.77, "diamond": 2.42}
+
+
+def _image(o, f):
+    return o * f / (o - f)
+
+
+@family("optics")
+def optics(rng, level, say):
+    noise = [
+        f"The room lights are {rng.choice(['on', 'off'])}.",
+        f"The optical bench is {u(rng, 1, 2.5)} m long.",
+        f"The lens holder has a mass of {u(rng, 50, 300)} g.",
+    ]
+    thin = "Use the thin lens approximation."
+    if level == 1:
+        f = u(rng, 5, 30)
+        o = round(rng.uniform(1.3, 4) * f, 1)
+        di = _image(o, f)
+        setup = f"An object stands {say(o, 'cm')} in front of a converging lens with focal length {say(f, 'cm')}. {thin}"
+        if rng.random() < 0.6:
+            return dict(setup=setup, ask="How far from the lens is the image?", answer=di, unit="cm", noise=noise,
+                        meta=dict(f=f, o=o))
+        h = u(rng, 1, 10)
+        setup = setup.replace("An object stands", f"An object {say(h, 'cm')} tall stands")
+        return dict(setup=setup, ask="How tall is the image?", answer=h * di / o, unit="cm", noise=noise,
+                    meta=dict(f=f, o=o, h=h))
+    if level == 2:
+        kind = rng.choice(["snell", "critical", "diverging"])
+        if kind == "snell":
+            while True:
+                a, b = rng.sample(list(MEDIA), 2)
+                t1 = rng.randint(10, 70)
+                x = MEDIA[a] * math.sin(math.radians(t1)) / MEDIA[b]
+                if x < 0.97:
+                    break
+            setup = (f"A ray of light travels from {a} (refractive index {MEDIA[a]:.2f}) into {b} (refractive index "
+                     f"{MEDIA[b]:.2f}), meeting the flat boundary at {t1}° from the normal.")
+            return dict(setup=setup, ask="What angle does the refracted ray make with the normal?",
+                        answer=math.degrees(math.asin(x)), unit="degrees", noise=noise[:2], meta=dict(a=a, b=b, t1=t1))
+        if kind == "critical":
+            a, b = sorted(rng.sample(list(MEDIA), 2), key=lambda k: -MEDIA[k])
+            setup = (f"Light inside {a} (refractive index {MEDIA[a]:.2f}) strikes a flat boundary with {b} "
+                     f"(refractive index {MEDIA[b]:.2f}).")
+            return dict(setup=setup, ask="Above what angle of incidence, measured from the normal, is it totally "
+                        "internally reflected?", answer=math.degrees(math.asin(MEDIA[b] / MEDIA[a])),
+                        unit="degrees", noise=noise[:2], meta=dict(a=a, b=b))
+        f = -u(rng, 5, 30)
+        o = u(rng, 5, 60)
+        setup = (f"An object stands {say(o, 'cm')} in front of a diverging lens with a focal length of magnitude "
+                 f"{say(-f, 'cm')}. {thin}")
+        ask = ("Where is the image? Give its distance from the lens as a signed number: positive on the far side of "
+               "the lens, negative on the same side as the object.")
+        return dict(setup=setup, ask=ask, answer=_image(o, f), unit="cm", noise=noise, meta=dict(f=f, o=o))
+    if rng.random() < 0.6:
+        while True:
+            f1 = u(rng, 5, 25)
+            f2 = u(rng, 5, 25) * rng.choice([1, 1, -1])
+            o = round(rng.uniform(1.2, 3.5) * f1, 1)
+            s = round(rng.uniform(0.5, 3) * f1, 1)
+            d1 = _image(o, f1)
+            o2 = s - d1
+            if abs(o2 - f2) < 0.15 * abs(f2) or abs(o2) < 1:
+                continue
+            d2 = _image(o2, f2)
+            if 1 < abs(d2) < 150:
+                break
+        kind2 = "converging" if f2 > 0 else "diverging"
+        setup = (f"An object stands {say(o, 'cm')} in front of a converging lens of focal length {say(f1, 'cm')}. A second, "
+                 f"{kind2} lens with a focal length of magnitude {say(abs(f2), 'cm')} sits {say(s, 'cm')} beyond the first "
+                 f"lens on the same axis. {thin}")
+        ask = ("Where is the final image? Give its distance from the second lens as a signed number: positive on the "
+               "side away from the first lens, negative on the side toward it.")
+        return dict(setup=setup, ask=ask, answer=d2, unit="cm", noise=noise, meta=dict(f1=f1, f2=f2, o=o, s=s))
+    t, n, t1 = u(rng, 1, 6), rng.choice([1.45, 1.5, 1.52, 1.6, 1.65, 1.7]), rng.randint(20, 70)
+    t2 = math.asin(math.sin(math.radians(t1)) / n)
+    shift = t * math.sin(math.radians(t1) - t2) / math.cos(t2)
+    setup = (f"A ray in air hits a flat glass slab {say(t, 'cm')} thick at {t1}° from the normal. The glass has refractive "
+             f"index {n} and the ray leaves through the parallel opposite face back into air.")
+    return dict(setup=setup, ask="How far is the outgoing ray shifted sideways from the line of the incoming ray, "
+                "measured perpendicular to the rays?", answer=shift * 10, unit="mm", noise=noise[:2],
+                meta=dict(t=t, n=n, t1=t1))

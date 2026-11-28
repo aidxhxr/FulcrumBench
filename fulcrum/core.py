@@ -55,6 +55,7 @@ def num(x):
 
 ALT = {
     "m": [("cm", lambda x: x * 100), ("mm", lambda x: x * 1000), ("km", lambda x: x / 1000)],
+    "cm": [("m", lambda x: x / 100), ("mm", lambda x: x * 10)],
     "kg": [("g", lambda x: x * 1000)],
     "m/s": [("km/h", lambda x: x * 3.6), ("cm/s", lambda x: x * 100)],
     "s": [("ms", lambda x: x * 1000)],
