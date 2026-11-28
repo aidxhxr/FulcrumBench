@@ -14,7 +14,7 @@ def spec(name, level, d):
     if name == "statics" and level == 1:
         return draw.seesaw, ("The figure shows a uniform plank balanced on a pivot at its middle, with one child already "
                              "sitting on it. The second child, drawn on the right, will sit on the plank to the right of "
-                             "the pivot."), d["ask"]
+                             "the pivot."), "How far to the right of the pivot must the second child sit to keep the plank level?"
     if name == "statics":
         if m["kind"] == "beam":
             return draw.beam, f"The figure shows a uniform beam resting on a support at each end, with a crate on it. {G}", d["ask"]
