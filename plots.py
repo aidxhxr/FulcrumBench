@@ -45,7 +45,7 @@ def main(res):
     figs = os.path.join(res, "figs")
     os.makedirs(figs, exist_ok=True)
 
-    fams = sorted({k.split("/")[2] for k in s if "/family/" in k})
+    fams = sorted({k.split("/")[2] for k in s if "/family/" in k and not k.split("/")[2].startswith("deep-")})
     fams.sort(key=lambda f: -sum(s[f"{m}/family/{f}"][0] for m in models))
     fig, ax = plt.subplots(figsize=(7, 6.5), dpi=150)
     dots(ax, fams, {m: [[100 * v for v in s[f"{m}/family/{f}"]] for f in fams] for m in models},
@@ -71,5 +71,41 @@ def main(res):
         plt.close(fig)
 
 
+
+
+def depth(res):
+    s = json.load(open(os.path.join(res, "summary.json")))
+    models = [m for m in STYLE if f"{m}/deep" in s]
+    if not models:
+        return
+    fams = [("deep-gears", "gear and belt links", [2, 4, 6, 8, 10]), ("deep-blocks", "blocks colliding", [2, 3, 4, 5, 6]),
+            ("deep-lenses", "lenses", [1, 2, 3, 4, 5]), ("deep-ladder", "ladder sections", [1, 2, 3, 4, 5]),
+            ("deep-stack", "stacked blocks", [2, 4, 6, 8, 10])]
+    fig, axs = plt.subplots(1, 5, figsize=(13, 3.2), dpi=150, sharey=True)
+    for ax, (f, label, sizes) in zip(axs, fams):
+        for m in models:
+            name, color, marker = STYLE[m]
+            vals = [s[f"{m}/{f}/{lv}"] for lv in range(1, 6)]
+            ax.fill_between(sizes, [100 * v[1] for v in vals], [100 * v[2] for v in vals], color=color, alpha=0.12, lw=0)
+            ax.plot(sizes, [100 * v[0] for v in vals], color=color, lw=2, marker=marker, ms=7, mec="white", mew=1.5,
+                    label=name)
+        ax.set_title(label, color=TEXT, fontsize=10)
+        ax.set_xticks(sizes)
+        ax.set_ylim(0, 100)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.spines["left"].set_color(MUTED)
+        ax.spines["bottom"].set_color(MUTED)
+        ax.tick_params(colors=MUTED, length=0)
+        ax.grid(axis="y", color=GRID, lw=0.8)
+        ax.set_axisbelow(True)
+    axs[0].set_ylabel("accuracy, %", color=MUTED)
+    axs[2].legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.12), ncol=len(models), labelcolor=TEXT)
+    fig.savefig(os.path.join(res, "figs", "depth.png"), bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "results")
+    res = sys.argv[1] if len(sys.argv) > 1 else "results"
+    main(res)
+    depth(res)
