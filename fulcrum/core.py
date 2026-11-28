@@ -75,6 +75,7 @@ ALT = {
 class Say:
     def __init__(self, style, seed):
         self.style = style
+        self.seed = seed
         self.rng = random.Random(seed * 7919 + 17)
 
     def __call__(self, x, unit):
