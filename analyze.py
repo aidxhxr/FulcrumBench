@@ -47,6 +47,26 @@ def per_item(runs, model, tol=None, probs=None):
     return {k: sum(v) / len(v) for k, v in acc.items()}
 
 
+def why(r, p):
+    if r["finish"] == "length":
+        return "token limit"
+    if r["pred"] is None:
+        return "no answer"
+    if p["kind"] != "num" or p["answer"] == 0:
+        return "other"
+    a, x = p["answer"], r["pred"]
+    close = lambda u, v: abs(u - v) <= max(p["rtol"] * abs(v), p["atol"])
+    if close(-x, a):
+        return "sign flipped"
+    if x != 0 and any(close(x * 10 ** k, a) for k in (-6, -3, -2, -1, 1, 2, 3, 6)):
+        return "power of ten off"
+    if any(close(x * f, a) for f in (2, 0.5)):
+        return "factor of two off"
+    if abs(x - a) <= 0.1 * abs(a):
+        return "within 10%"
+    return "other"
+
+
 def pct(t):
     m, lo, hi = t
     return f"{100 * m:.1f} ({100 * lo:.1f} to {100 * hi:.1f})"
@@ -154,6 +174,18 @@ def main(args):
         out[f"{m}/tokens"] = dict(mean=float(np.mean(toks)), median=float(np.median(toks)), cut=float(cut),
                                   none=float(none))
         md.append(f"| {MODELS[m]} | {np.mean(toks):.0f} | {np.median(toks):.0f} | {100 * cut:.1f} | {100 * none:.1f} |")
+
+    md.append("\n## How wrong answers go wrong (base text problems, all samples)\n")
+    kinds = ["token limit", "no answer", "sign flipped", "power of ten off", "factor of two off", "within 10%", "other"]
+    md.append("| model | wrong | " + " | ".join(kinds) + " |\n|---|---|" + "---|" * len(kinds))
+    for m in models:
+        counts = dict.fromkeys(kinds, 0)
+        wrong = [r for r in runs if r["model"] == m and probs[r["id"]]["style"] == "base" and not r["correct"]]
+        for r in wrong:
+            counts[why(r, probs[r["id"]])] += 1
+        out[f"{m}/errors"] = counts
+        md.append(f"| {MODELS[m]} | {len(wrong)} | " + " | ".join(
+            f"{100 * counts[k] / max(1, len(wrong)):.0f}%" for k in kinds) + " |")
 
     md.append("\n## Tolerance check (numeric base problems)\n")
     md.append("| model | 0.5% | 1% | 2% (default) | 5% |\n|---|---|---|---|---|")
