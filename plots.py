@@ -45,7 +45,7 @@ def main(res):
     figs = os.path.join(res, "figs")
     os.makedirs(figs, exist_ok=True)
 
-    fams = sorted({k.split("/")[2] for k in s if "/family/" in k and not k.split("/")[2].startswith("deep-")})
+    fams = sorted({k.split("/")[2] for k in s if "/family/" in k})
     fams.sort(key=lambda f: -sum(s[f"{m}/family/{f}"][0] for m in models))
     fig, ax = plt.subplots(figsize=(7, 6.5), dpi=150)
     dots(ax, fams, {m: [[100 * v for v in s[f"{m}/family/{f}"]] for f in fams] for m in models},
@@ -105,7 +105,23 @@ def depth(res):
     plt.close(fig)
 
 
+def hard(res):
+    s = json.load(open(os.path.join(res, "summary.json")))
+    models = [m for m in STYLE if f"{m}/hard" in s]
+    if not models:
+        return
+    fams = sorted({k.split("/")[1] for k in s if k.count("/") == 1 and k.split("/")[1].startswith("hard-")})
+    fams.sort(key=lambda f: -sum(s[f"{m}/{f}"][0] for m in models))
+    fig, ax = plt.subplots(figsize=(7, 4.6), dpi=150)
+    dots(ax, [f[5:] for f in fams] + ["all hard"],
+         {m: [[100 * v for v in s[f"{m}/{f}"]] for f in fams] + [[100 * v for v in s[f"{m}/hard"]]] for m in models},
+         "accuracy on the hard set, % (95% bootstrap interval)")
+    fig.savefig(os.path.join(res, "figs", "hard.png"), bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     res = sys.argv[1] if len(sys.argv) > 1 else "results"
     main(res)
     depth(res)
+    hard(res)
