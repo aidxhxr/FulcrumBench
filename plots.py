@@ -120,8 +120,41 @@ def hard(res):
     plt.close(fig)
 
 
+def budget(res):
+    s = json.load(open(os.path.join(res, "summary.json")))
+    sets = [(n, t) for n, t in (("depth", "depth set"), ("hard", "hard set")) if any(f"{m}/budget/{n}" in s for m in STYLE)]
+    if not sets:
+        return
+    fig, axs = plt.subplots(1, len(sets), figsize=(5 * len(sets), 3.4), dpi=150, sharey=True, squeeze=False)
+    for ax, (n, title) in zip(axs[0], sets):
+        for m in STYLE:
+            if f"{m}/budget/{n}" not in s:
+                continue
+            name, color, marker = STYLE[m]
+            b, c = zip(*s[f"{m}/budget/{n}"])
+            ax.plot([x / 1024 for x in b], [100 * y for y in c], color=color, lw=2, label=name)
+            ax.plot([b[-1] / 1024], [100 * c[-1]], marker=marker, ms=8, color=color, mec="white", mew=2)
+        ax.set_title(title, color=TEXT, fontsize=10)
+        ax.set_xlim(0, 33)
+        ax.set_ylim(0, 100)
+        ax.set_xticks([0, 8, 16, 24, 32])
+        ax.set_xlabel("output token budget, thousands", color=MUTED)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.spines["left"].set_color(MUTED)
+        ax.spines["bottom"].set_color(MUTED)
+        ax.tick_params(colors=MUTED, length=0)
+        ax.grid(color=GRID, lw=0.8)
+        ax.set_axisbelow(True)
+    axs[0][0].set_ylabel("accuracy, %", color=MUTED)
+    axs[0][0].legend(frameon=False, loc="upper left", labelcolor=TEXT)
+    fig.savefig(os.path.join(res, "figs", "budget.png"), bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     res = sys.argv[1] if len(sys.argv) > 1 else "results"
     main(res)
     depth(res)
     hard(res)
+    budget(res)
