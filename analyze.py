@@ -256,6 +256,19 @@ def main(args):
                 md.append(f"| {MODELS[m]} | {name} | " + " | ".join(
                     f"{100 * curve[grid.index(b)]:.1f}" for b in shown) + " |")
 
+    md.append("\n## Responses that finished\n")
+    md.append("How often each model answered within the token limit, and how often a finished answer was right.\n")
+    md.append("| model | set | responses | finished % | right when finished % |\n|---|---|---|---|---|")
+    groups = [("base", set(base)), ("image", set(img)), ("depth", set(deep)), ("hard", set(hard))]
+    for m in models:
+        for name, sel in groups:
+            rs = [r for r in runs if r["model"] == m and r["id"] in sel]
+            done = [r for r in rs if r["finish"] != "length"]
+            if rs:
+                fin, right = len(done) / len(rs), np.mean([r["correct"] for r in done]) if done else float("nan")
+                out[f"{m}/finished/{name}"] = dict(n=len(rs), finished=fin, right=float(right))
+                md.append(f"| {MODELS[m]} | {name} | {len(rs)} | {100 * fin:.1f} | {100 * right:.1f} |")
+
     md.append("\n## Cost and failure modes (base text problems)\n")
     md.append("| model | mean output tokens | median | hit the token limit % | no parsable answer % |"
               "\n|---|---|---|---|---|")
