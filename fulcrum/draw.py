@@ -170,13 +170,8 @@ def gear(ax, cx, cy, r, teeth, label, color="#e5e7eb"):
         rr = r if i % 2 else r * 1.07
         pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
     ax.add_patch(Polygon(pts, fc=color, ec=INK, lw=0.8))
-    ax.add_patch(Circle((cx, cy), min(r * 0.08, 0.12), color=INK))
-    if r >= 1.5:
-        ax.text(cx, cy - r * 0.4, label, ha="center", va="center", fontsize=9)
-    elif cy > 0:
-        ax.text(cx, cy + r * 1.1 + 0.1, label, ha="center", va="bottom", fontsize=9)
-    else:
-        ax.text(cx, cy - r * 1.1 - 0.1, label, ha="center", va="top", fontsize=9)
+    ax.text(cx, cy, label, ha="center", va="center", fontsize=11, fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none"))
 
 
 def gears(m, path):
@@ -193,18 +188,19 @@ def gears(m, path):
             pos.append((x, y + r0 * 1.07 + r1 * 1.07 + 1.4))
         rad.append(r1)
     for i, ((k, s), (x, y), r) in enumerate(zip(parts, pos, rad)):
-        gear(ax, x, y, r, s, f"{chr(65 + i)}\n{s} teeth", color="#fde68a" if i == 0 else "#e5e7eb")
+        gear(ax, x, y, r, s, chr(65 + i), color="#fde68a" if i == 0 else "#e5e7eb")
     for i, link in enumerate(links):
         if link == "shaft":
             (x0, y0), (x1, y1) = pos[i], pos[i + 1]
             ax.plot([x0, x1], [y0, y1], color="#6b7280", lw=7, alpha=0.7, zorder=0)
-            ax.text(x0 + 0.25, (y0 + y1) / 2, "same shaft", fontsize=9, color="#374151", va="center")
     x, y = pos[0]
     r = rad[0] * 1.3
-    ax.add_patch(Arc((x, y), 2 * r, 2 * r, theta1=40, theta2=140, color=BLUE, lw=2))
-    arrow(ax, (x + r * math.cos(math.radians(45)), y + r * math.sin(math.radians(45))),
-          (x + r * math.cos(math.radians(30)), y + r * math.sin(math.radians(30))), color=BLUE)
-    ax.text(x, y + r + 0.15, f"clockwise, {w:g} rpm", ha="center", color=BLUE, fontsize=10)
+    ax.add_patch(Arc((x, y), 2 * r, 2 * r, theta1=140, theta2=220, color=BLUE, lw=2))
+    arrow(ax, (x + r * math.cos(math.radians(145)), y + r * math.sin(math.radians(145))),
+          (x + r * math.cos(math.radians(128)), y + r * math.sin(math.radians(128))), color=BLUE)
+    key = [f"A: {parts[0][1]} teeth, turns clockwise at {w:g} rpm"]
+    key += [f"{chr(65 + i)}: {s} teeth" for i, (k, s) in enumerate(parts) if i]
+    ax.text(1.03, 0.5, "\n".join(key), transform=ax.transAxes, ha="left", va="center", fontsize=11, linespacing=1.6)
     save(fig, ax, path)
 
 
