@@ -236,6 +236,26 @@ def main(args):
             md.append(f"\nOn the hard set, {MODELS[b]} minus {MODELS[a]}: {100 * d[0]:+.1f} points (95% CI "
                       f"{100 * d[1]:+.1f} to {100 * d[2]:+.1f}).")
 
+    grid = list(range(1024, 32769, 1024))
+    shown = [4096, 8192, 16384, 24576, 32768]
+    sets = [(name, set(s)) for name, s in (("depth", deep), ("hard", hard)) if s]
+    if sets:
+        md.append("\n## Token budget\n")
+        md.append("Accuracy if every response had to finish within a smaller output budget, counting anything longer "
+                  "as wrong. The last column is the budget actually used.\n")
+        md.append("| model | set | " + " | ".join(f"{b // 1024}k" for b in shown) + " |\n|---|---|"
+                  + "---|" * len(shown))
+        for name, sel in sets:
+            for m in models:
+                hit = defaultdict(list)
+                for r in runs:
+                    if r["model"] == m and r["id"] in sel:
+                        hit[r["id"]].append((r["correct"], r["completion_tokens"]))
+                curve = [float(np.mean([np.mean([c and t <= b for c, t in v]) for v in hit.values()])) for b in grid]
+                out[f"{m}/budget/{name}"] = [[b, c] for b, c in zip(grid, curve)]
+                md.append(f"| {MODELS[m]} | {name} | " + " | ".join(
+                    f"{100 * curve[grid.index(b)]:.1f}" for b in shown) + " |")
+
     md.append("\n## Cost and failure modes (base text problems)\n")
     md.append("| model | mean output tokens | median | hit the token limit % | no parsable answer % |"
               "\n|---|---|---|---|---|")
