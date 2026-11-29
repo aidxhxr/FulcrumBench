@@ -38,6 +38,42 @@ Two extra sets push past where the base set saturates:
 - **depth**: five families where the same reasoning has to be carried through longer chains (gear and belt trains of 2 to 10 links, 2 to 6 elastic blocks with a wall, 1 to 5 lenses, resistor ladders of 1 to 5 sections, stacks of 2 to 10 blocks). 12 problems per family and length.
 - **hard**: eight families where a closed form either does not exist or takes real work, so the model has to compute carefully: normal modes of three coupled masses, position on an elliptical orbit (Kepler's equation), the period of a large swing (an elliptic integral), three-node circuits, tensions in three 3D cables, seven-block collision chains, a puck bouncing in a box for many walls, and range with linear drag. 20 problems per family.
 
+## Results
+
+Inkling 2 Mini against Qwen3.8-27B, both served with vLLM on one RTX PRO 6000 Blackwell (96 GB). Each model ran from its publisher's quantized release (Inkling 2 Mini in NVFP4, Qwen3.8-27B in FP8) with thinking on at the default effort and temperature 1.0. Qwen also used its recommended top-p 0.95 and top-k 20. Responses were capped at 32,768 output tokens and the KV cache stayed in BF16 for both. Base, variant, image and hard problems got one sample each, depth problems two.
+
+| set | problems | Inkling 2 Mini | Qwen3.8-27B | Qwen minus Inkling (95% CI) |
+|---|---|---|---|---|
+| base text | 619 | 99.8 | 99.2 | -0.6 (-1.5 to 0.0) |
+| image | 162 | 100.0 | 100.0 | 0.0 (0.0 to 0.0) |
+| depth | 300 | 89.0 | 83.3 | -5.7 (-8.2 to -3.2) |
+| hard | 160 | 84.4 | 54.4 | -30.0 (-37.5 to -22.5) |
+
+Full tables are in [results/tables.md](results/tables.md).
+
+**Textbook problems are solved.** On the base set Inkling misses 1 of 619 problems and Qwen misses 5, a gap that is not significant (exact McNemar p = 0.22). Restating quantities in other units or adding irrelevant facts flips at most one answer for either model. Moving the numbers into a figure costs nothing either: both models solve all 162 image problems, the same as their text twins.
+
+**Longer chains start to separate them.** Both models handle gear trains of 10 links and systems of 5 lenses without a miss. Both fall apart on elastic collisions once 4 or more blocks are involved (Inkling 4% and Qwen 8% at 6 blocks), nearly always because they run out of tokens while stepping through collisions by hand. Qwen also drops on resistor ladders of 4 and 5 sections (83% and 58%) and on stacks of 6 or more blocks (71 to 79%), where Inkling stays at 92% or above.
+
+![depth](results/figs/depth.png)
+
+**The hard set separates them clearly, and the cause is token use.** Inkling scores 84% and Qwen 54%. Of Qwen's 73 misses, 72 hit the 32k token limit before giving an answer; Inkling's 25 misses are all cutoffs. When either model finished, it was right 99 to 100% of the time. Neither model solves any seven-block collision problem, because every attempt runs out of tokens.
+
+![hard](results/figs/hard.png)
+
+Both models do all their arithmetic by hand, digit by digit, so a problem like Kepler's equation turns into thousands of tokens of long multiplication. Inkling does that work in fewer tokens (17k on average on the hard set against 25k for Qwen). The plot below shows what accuracy would be under a smaller output budget. Below 8k tokens both models are near 12%. Inkling climbs quickly from there, while Qwen only starts climbing after 16k and is still rising steeply at 32k. A larger budget would narrow the gap, and these runs do not measure by how much.
+
+![budget](results/figs/budget.png)
+
+### Caveats
+
+- Both models ran as the quantized releases people actually serve, in different formats (NVFP4 and FP8), not as full-precision weights.
+- The hard and depth results depend on the 32k token limit, as the budget plot shows.
+- The hard set has 20 problems per family with one sample each, so per-family numbers have wide intervals.
+- The problems are new text written from templates for this benchmark, but the physics is standard textbook material.
+- Speed is not compared. On this card Inkling generated about 1.5 to 2.5k tokens per second and Qwen about 300 to 600 on long reasoning, but that mostly reflects how each model's KV cache fits in memory with this serving setup.
+- The gear and block stack figures were redrawn after both models misread labels that overlapped, and both models were rerun on the new figures.
+
 ## Running it
 
 ```
