@@ -209,12 +209,14 @@ def stack(m, path):
     fig, ax = canvas(9, 4.6)
     h = 4.0
     lo = min(min(xs), -45) - 5
-    hi = max(x + l for x, l in zip(xs, L)) + 8
+    hi = max(x + l for x, l in zip(xs, L)) + 20
     ax.add_patch(Rectangle((lo, -6), -lo, 6, fc="#d6d3d1", ec=INK))
     ax.text(lo + 2, -3, "table", va="center", fontsize=9)
     for k, (x, l, mm) in enumerate(zip(xs, L, ms)):
         ax.add_patch(Rectangle((x, k * h), l, h, fc="#dbeafe" if k % 2 else "#bfdbfe", ec=INK))
-        ax.text(x + l / 2, k * h + h / 2, f"{k + 1}: {l:g} cm, {mm:g} kg", ha="center", va="center", fontsize=8)
+        ax.text(x + l / 2, k * h + h / 2, f"{k + 1}", ha="center", va="center", fontsize=9, fontweight="bold")
+        ax.text(x + l + 0.6, k * h + h / 2, f"block {k + 1}: {l:g} cm, {mm:g} kg", ha="left", va="center", fontsize=8,
+                bbox=dict(fc="white", ec="none", pad=1))
         ax.text(x - 0.4, k * h + h / 2, f"{x:g}", ha="right", va="center", fontsize=8, color=BLUE)
     top = len(xs) * h + 2
     for gx in range(int(math.floor(lo / 5) * 5), int(hi) + 1, 5):
